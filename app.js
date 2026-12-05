@@ -883,7 +883,6 @@
   async function viewMore({ el }) {
     const theme = lsGet('audrix_theme') || 'system';
     const item = (href, icon, title, sub) => `<a class="row tap" href="${href}"><span class="ico">${icon}</span><span class="main"><div class="t">${title}</div>${sub ? `<div class="s">${sub}</div>` : ''}</span><span class="chev">${svg('chevR')}</span></a>`;
-    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches;
     const lb = Store.lastBackup();
     el.innerHTML = `
       <section class="card glass" style="display:flex;align-items:center;gap:14px">
@@ -901,12 +900,26 @@
         <h3>Appearance</h3>
         <div class="seg" id="theme" style="margin:0">${[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button data-v="${v}" class="${theme === v ? 'on' : ''}">${l}</button>`).join('')}</div>
       </section>
-      ${S.installPrompt ? '<button class="btn block glass" id="install" style="margin-bottom:14px">📲 Install app</button>' : ''}
-      ${ios ? '<section class="card glass"><div class="hint" style="margin:0">📲 To install on iPhone: tap <b>Share</b> → <b>Add to Home Screen</b>.</div></section>' : ''}
+      ${installCard()}
       <p class="faint" style="text-align:center;font-size:12px;margin-top:18px">Audrix v1.0</p>`;
     $$('#theme button', el).forEach((b) => (b.onclick = () => { lsSet('audrix_theme', b.dataset.v); applyTheme(); $$('#theme button', el).forEach((x) => x.classList.toggle('on', x === b)); }));
     const ins = $('#install', el);
     if (ins) ins.onclick = async () => { S.installPrompt.prompt(); await S.installPrompt.userChoice; S.installPrompt = null; render(); };
+  }
+
+  // Install: use the browser's prompt when it offers one, otherwise explain how to install by hand.
+  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  function installCard() {
+    if (isStandalone()) return '';
+    if (S.installPrompt) return '<button class="btn block glass" id="install" style="margin-bottom:14px">📲 Install app</button>';
+    const ua = navigator.userAgent;
+    const ios = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+    const steps = ios
+      ? (/crios|fxios|edgios/i.test(ua)
+        ? 'Open this page in <b>Safari</b>, tap <b>Share</b> → <b>Add to Home Screen</b>.'
+        : 'Tap <b>Share</b> → <b>Add to Home Screen</b>.')
+      : 'Open the browser menu <b>⋮</b> → <b>Add to Home screen</b> (or <b>Install app</b>) → <b>Install</b>.<br>If that option is missing, Audrix may already be installed: look for its icon on your home screen or app drawer.';
+    return `<section class="card glass"><h3>📲 Install Audrix</h3><div class="hint" style="margin:0">${steps}</div></section>`;
   }
 
   // ------------------------------------------------------------------ CATEGORIES
@@ -1093,7 +1106,17 @@
   }
 
   // ------------------------------------------------------------------ PWA
-  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); S.installPrompt = e; });
+  // The prompt can arrive after the More page is already on screen, so redraw it when it does.
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    S.installPrompt = e;
+    if (S.me && currentRoute() === 'more') render();
+  });
+  window.addEventListener('appinstalled', () => {
+    S.installPrompt = null;
+    toast('Audrix installed');
+    if (S.me && currentRoute() === 'more') render();
+  });
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service worker registration failed:', e));
   }

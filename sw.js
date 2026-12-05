@@ -1,5 +1,5 @@
 /* Audrix service worker: lets the app open offline. All data is local, so there is nothing else to cache. */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = 'audrix-shell-' + VERSION;
 const ASSETS = [
   './', 'index.html', 'app.css', 'app.js', 'store.js', 'exporter.js', 'manifest.webmanifest',
