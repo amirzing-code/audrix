@@ -1,0 +1,8 @@
+# Real financial data: never commit
+*.db
+*.db-wal
+*.db-shm
+audrix-backup-*.json
+audrix-data-*.json
+*.xlsx
+__pycache__/
